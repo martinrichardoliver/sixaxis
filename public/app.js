@@ -8,7 +8,30 @@ const pct = (n) => (n == null ? '—' : `${Math.round(n * 100)}%`);
 const kg = (n) => `${Number(n ?? 0).toLocaleString('en-PH')} kg`;
 const badge = (s) => `<span class="status ${esc(s)}">${esc(String(s).replace('_', ' '))}</span>`;
 
-const state = { role: localStorage.getItem('role') || 'buyer', userId: null, users: [], crops: [], today: '', config: {}, quote: null, orderLines: [], cardGrade: {}, cardQty: {} };
+const state = { role: localStorage.getItem('role') || 'buyer', userId: null, users: [], crops: [], today: '', config: {}, quote: null, orderLines: [], notifAll: false };
+const ICONS = {
+  cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/>',
+  leaf: '<path d="M5 19c0-9 6-14 15-15-1 9-6 15-15 15z"/><path d="M5 19c3-5 6-8 10-10"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  scale: '<rect x="4" y="9" width="16" height="12" rx="2"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  truck: '<path d="M2 6h12v10H2zM14 10h4l4 4v2h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
+  tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
+  chart: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
+  bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 3 7.5 3 7.5H3S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  file: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  logout: '<path d="M14 4h5v16h-5M10 16l4-4-4-4M14 12H3"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  handshake: '<path d="m11 17 2 2a1.4 1.4 0 0 0 2-2"/><path d="m14 14 2.5 2.5a1.4 1.4 0 0 0 2-2l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1.4 1.4 0 0 1-2-2L10.3 7a5 5 0 0 1 6.4-.5L21 9"/><path d="m21 4-1 9h-2M3 4l8 8M3 13l3 3 1-1"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/>',
+};
+const icon = (name, size = 18) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+const panelHead = (ic, title, extra = '') => `<div class="ph">${icon(ic, 20)}<h2>${title}</h2>${extra}</div>`;
 const cropImg = (name) => `/img/crops/${String(name).toLowerCase().replace(/[^a-z]+/g, '-')}.jpg`;
 
 async function api(path, opts = {}) {
@@ -65,9 +88,8 @@ function renderAccount() {
   el.hidden = !show;
   if (!show) return;
   const p = state.me.profile;
-  el.innerHTML = `${p.picture ? `<img src="${esc(p.picture)}" alt="" referrerpolicy="no-referrer">` : ''}
-    <span title="${esc(p.email)}">${esc(state.me.user?.name || p.name)}${state.me.user ? ` <span class="muted">(${esc(state.me.user.role)})</span>` : ''}</span>
-    <button class="secondary" data-act="logout">Sign out</button>`;
+  el.innerHTML = `<span class="muted role-tag" title="${esc(p.email)}">${state.me.user ? esc(state.me.user.role) : esc(p.email)}</span>
+    <button class="secondary small" data-act="logout">Sign out ${icon('logout', 15)}</button>`;
 }
 
 function toast(msg, error = false) {
@@ -123,6 +145,7 @@ async function loadShell() {
   const saved = Number(localStorage.getItem(`user:${state.role}`));
   state.userId = state.users.some((u) => u.id === saved) ? saved : state.users[0]?.id;
   $('#userSelect').innerHTML = state.users.map((u) => `<option value="${u.id}" ${u.id === state.userId ? 'selected' : ''}>${esc(u.name)}</option>`).join('');
+  $('#whoAvatar').textContent = (state.users.find((u) => u.id === state.userId)?.name || '·').trim()[0].toUpperCase();
   document.querySelectorAll('#roles button').forEach((b) => b.classList.toggle('active', b.dataset.role === state.role));
 }
 
@@ -188,7 +211,7 @@ async function mountPayPalButtons() {
 }
 
 $('#roles').addEventListener('click', (e) => {
-  const role = e.target.dataset.role;
+  const role = e.target.closest('[data-role]')?.dataset.role;
   if (!role) return;
   state.role = role; state.quote = null;
   localStorage.setItem('role', role);
@@ -204,17 +227,19 @@ $('#advanceDay').addEventListener('click', () => act(() => api('/api/admin/advan
 
 // ------------------------------------------------------------------ shared panels
 function notificationsPanel(list) {
-  return `<section class="panel"><h2>Notifications</h2>
-    ${list.length ? list.map((n) => `<div class="notif"><span class="d">${esc(n.date)}</span>${esc(n.text)}</div>`).join('') : '<p class="muted">Nothing yet.</p>'}
+  const shown = state.notifAll ? list : list.slice(0, 5);
+  const more = list.length > 5 ? `<button type="button" class="link view-all" data-act="notif-all">${state.notifAll ? 'Show less' : 'View all'} ${icon('arrow', 15)}</button>` : '';
+  return `<section class="panel">${panelHead('bell', 'Notifications', more)}
+    ${shown.length ? `<ul class="notifs">${shown.map((n) => `<li><span class="dot"></span><span class="d">${esc(n.date)}</span><span>${esc(n.text)}</span></li>`).join('')}</ul>` : '<p class="muted">Nothing yet.</p>'}
   </section>`;
 }
 
 function priceTable(rows, { admin = false, net = false } = {}) {
   return `<table><thead><tr><th>Crop</th><th>Grade</th>
     ${admin ? '<th class="num">P_market</th><th class="num">P_platform</th><th class="num">P_ask</th><th class="num">Supply</th><th class="num">Demand</th><th class="num">Adj.</th>' : ''}
-    <th class="num">${net ? 'You get /kg' : 'P_ref'}</th>${net ? '' : '<th class="num">Transport</th><th class="num">Commission</th>'}<th class="num">Buyer pays /kg</th>
+    <th class="num">${net ? 'You get /kg' : 'P. ref'}</th>${net ? '' : '<th class="num">Transport</th><th class="num">Commission</th>'}<th class="num">Buyer pays /kg</th>
     ${admin ? '<th>Set market price</th>' : ''}</tr></thead><tbody>
-    ${rows.map((r) => `<tr><td>${esc(r.crop)} <span class="muted">${esc(r.local_name || '')}</span></td><td>${esc(r.grade)}</td>
+    ${rows.map((r) => `<tr><td class="crop-cell"><img class="ci" src="${cropImg(r.crop)}" alt="">${esc(r.crop)} <span class="muted">${esc(r.local_name || '')}</span></td><td>${esc(r.grade)}</td>
       ${admin ? `<td class="num">${peso(r.p_market)}</td><td class="num">${peso(r.p_platform)}</td><td class="num">${peso(r.p_ask)}</td>
         <td class="num">${kg(r.supply_kg)}</td><td class="num">${kg(r.demand_kg)}</td><td class="num">${(r.adjustment * 100).toFixed(1)}%</td>` : ''}
       <td class="num"><strong>${peso(r.farmer)}</strong></td>${net ? '' : `<td class="num">${peso(r.transport)}</td><td class="num">${peso(r.commission)}</td>`}
@@ -228,21 +253,21 @@ function assignmentRow(a, actions = '') {
   const late = a.days_late > 0 && ['assigned', 'picked_up'].includes(a.status);
   return `<tr>
     <td>#${a.id}<div class="muted">order #${a.order_id}</div></td>
-    <td>${esc(a.crop)} ${esc(a.grade)}</td>
+    <td class="crop-cell"><img class="ci" src="${cropImg(a.crop)}" alt="">${esc(a.crop)} ${esc(a.grade)}</td>
     <td class="num">${kg(a.qty_kg)}${a.delivered_kg != null ? `<div class="muted">delivered ${kg(a.delivered_kg)}</div>` : ''}${a.accepted_kg != null ? `<div class="muted">accepted ${kg(a.accepted_kg)}</div>` : ''}</td>
     <td>${esc(a.due_date)}${a.expected_date ? `<div class="muted">expected ${esc(a.expected_date)}</div>` : ''}</td>
     <td>${badge(a.status)} ${late ? badge('late') : ''}${a.price_cut > 0 ? `<div class="muted">price cut ${pct(a.price_cut)}</div>` : ''}${a.late_decision ? `<div class="muted">buyer: ${esc(a.late_decision)}</div>` : ''}</td>
     <td>${esc(a.supplier)}</td>
     <td>${esc(a.buyer)}</td>
-    <td>${a.driver ? `${esc(a.driver)} <span class="muted">(${esc(a.trip_kind)})</span>` : '<span class="muted">no transport</span>'}</td>
-    <td>${[a.pickup_photo, a.delivery_photo].filter((p) => p && p.startsWith('/uploads/')).map((p) => `<a href="${esc(p)}" target="_blank"><img class="thumb" src="${esc(p)}" alt="proof photo"></a>`).join(' ')}</td>
+    <td>${a.driver ? `${esc(a.driver)} <span class="trip-kind">(${esc(a.trip_kind)})</span>` : '<span class="muted">no transport</span>'}</td>
+    <td>${[a.pickup_photo, a.delivery_photo].filter((p) => p && p.startsWith('/uploads/')).map((p, i) => `<a class="proof" href="${esc(p)}" target="_blank" title="${i ? 'Delivery' : 'Pickup'} photo">${icon('file')}</a>`).join(' ') || '<span class="muted">—</span>'}</td>
     <td><div class="actions">${actions}</div></td>
   </tr>`;
 }
 const assignmentHead = '<tr><th>Assignment</th><th>Item</th><th class="num">Qty</th><th>Due</th><th>Status</th><th>Supplier</th><th>Buyer</th><th>Transport</th><th>Proof</th><th></th></tr>';
 
 function haggleTable(haggles, side) {
-  if (!haggles.length) return '<p class="muted">No haggles.</p>';
+  if (!haggles.length) return `<div class="empty-state">${icon('handshake', 64)}<strong>No haggles.</strong><span>${side === 'buyer' ? 'Start haggling with a supplier to get the best price.' : 'Offers from buyers on your listings show up here.'}</span></div>`;
   return `<table><thead><tr><th>#</th><th>Item</th><th class="num">Qty</th><th>Need date</th><th>Offers (₱/kg)</th><th>Status</th><th></th></tr></thead><tbody>
     ${haggles.map((h) => {
       const last = h.offers[h.offers.length - 1];
@@ -319,85 +344,72 @@ async function buyerView() {
     api(`/api/orders?buyerId=${id}`), api(`/api/notifications/${id}`), api(`/api/wallet/${id}`),
     api('/api/listings'), api('/api/prices'), state.config.release2 ? api(`/api/haggles?userId=${id}`) : [],
   ]);
+  if (!state.orderLines.length) state.orderLines = [{ cropId: state.crops[0]?.id, grade: 'A', qtyKg: 100, auto: true }];
   const q = state.quote;
-  const supply = {};
-  for (const l of listings) {
-    const k = `${l.crop_id}|${l.grade}`;
-    supply[k] ??= { kg: 0, farms: new Set() };
-    supply[k].kg += l.qty_left; supply[k].farms.add(l.supplier_id);
-  }
-  const priceOf = (cropId, grade) => prices.find((r) => r.crop_id === cropId && r.grade === grade);
-  const cartKg = state.orderLines.reduce((t, l) => t + Number(l.qtyKg || 0), 0);
-  const days = state.config.tripWeekdays.map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ');
-  const product = (c) => {
-    const grade = state.cardGrade[c.id] || 'A';
-    const p = priceOf(c.id, grade);
-    const s = supply[`${c.id}|${grade}`];
-    const inCart = state.orderLines.filter((l) => Number(l.cropId) === c.id).reduce((t, l) => t + Number(l.qtyKg), 0);
-    return `<article class="product">
-      <div class="pimg"><img src="${cropImg(c.name)}" alt="${esc(c.name)}" loading="lazy" onerror="this.remove()">
-        ${inCart ? `<span class="incart">${kg(inCart)} in order</span>` : ''}</div>
-      <div class="pbody">
-        <div class="ptitle"><h3>${esc(c.name)}</h3><span class="muted">${esc(c.local_name || '')}</span></div>
-        <div class="pprice">${p ? `${peso(p.buyer)}<small>/kg</small>` : '<span class="muted">no price yet</span>'}</div>
-        <div class="pstock ${s ? '' : 'out'}">${s ? `${kg(s.kg)} available · ${s.farms.size} farm${s.farms.size > 1 ? 's' : ''}` : 'Out of stock for this grade'}</div>
-        <div class="seg" role="group" aria-label="Grade">${['A', 'B'].map((g) => `<button type="button" class="${g === grade ? 'on' : ''}" data-act="card-grade" data-id="${c.id}" data-grade="${g}">Grade ${g}</button>`).join('')}</div>
-        <div class="padd"><label class="qty"><input type="number" min="1" step="10" value="${esc(state.cardQty[c.id] || 50)}" data-cardqty="${c.id}" aria-label="Quantity in kg"><span>kg</span></label>
-          <button type="button" data-act="add-cart" data-id="${c.id}" ${s ? '' : 'disabled'}>Add</button></div>
-      </div>
-    </article>`;
-  };
-  const lateCount = orders.flatMap((o) => o.lines.flatMap((l) => l.assignments)).filter((a) => a.days_late > 0 && ['assigned', 'picked_up'].includes(a.status) && !a.late_decision).length;
+  const stock = {};
+  for (const l of listings) stock[`${l.crop_id}|${l.grade}`] = (stock[`${l.crop_id}|${l.grade}`] || 0) + l.qty_left;
+  const priceOf = (cropId, grade) => prices.find((r) => r.crop_id === Number(cropId) && r.grade === grade);
+  const cropName = (cid) => state.crops.find((c) => c.id === Number(cid))?.name || '';
+  const deliveries = orders.flatMap((o) => o.lines.flatMap((l) => l.assignments));
+  const paypalOn = state.payments.paypal.enabled;
+
+  const lineRow = (l, i) => `<div class="frow line">
+      <label class="fld grow2"><span>Crop</span><div class="ctl"><img class="ci" src="${cropImg(cropName(l.cropId))}" alt="">
+        <select data-line="${i}" data-field="cropId">${state.crops.map((c) => `<option value="${c.id}" ${c.id === Number(l.cropId) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></label>
+      <label class="fld grow2"><span>Grade</span><div class="ctl">${icon('star')}
+        <select data-line="${i}" data-field="grade">${['A', 'B'].map((g) => `<option ${l.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div></label>
+      <label class="fld grow1"><span>Qty (kg)</span><div class="ctl">${icon('scale')}<input type="number" min="1" data-line="${i}" data-field="qtyKg" value="${esc(l.qtyKg)}"></div></label>
+      ${state.orderLines.length > 1 ? `<button type="button" class="icon-btn" data-act="del-line" data-id="${i}" title="Remove item" aria-label="Remove item">${icon('x')}</button>` : ''}
+    </div>`;
+
+  const quoteBlock = q ? `<div class="quote">
+      <div class="quote-head"><strong>Delivery ${esc(q.needDate)}</strong><span class="muted">trucks run ${esc(state.config.tripWeekdays.map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join('/'))}; orders close the day before</span></div>
+      <div class="tbl"><table><thead><tr><th>Item</th><th class="num">Requested</th><th class="num">Matched</th><th class="num">Farmer</th><th class="num">Transport</th><th class="num">Fee 15%</th><th class="num">You pay /kg</th><th class="num">Line total</th><th>Suppliers</th></tr></thead><tbody>
+      ${q.lines.map((l) => `<tr><td class="crop-cell"><img class="ci" src="${cropImg(cropName(l.cropId))}" alt="">${esc(cropName(l.cropId))} ${esc(l.grade)}</td>
+        <td class="num">${kg(l.qtyKg)}</td><td class="num">${kg(l.assigned)}${l.unfilled > 0 ? `<div class="short">${kg(l.unfilled)} short</div>` : ''}</td>
+        <td class="num">${peso(l.unit.farmer)}</td><td class="num">${peso(l.unit.transport)}</td><td class="num">${peso(l.unit.commission)}</td><td class="num"><strong>${peso(l.unit.buyer)}</strong></td>
+        <td class="num">${peso(l.total)}</td><td>${l.allocations.map((x) => `${esc(x.supplierName)} ${kg(x.qty)} <span class="muted">(${esc(x.tier)}, ${Math.round(x.distanceKm)} km)</span>`).join('<br>') || '<span class="muted">none available</span>'}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="quote-total"><span>Total ${peso(q.total)}${q.creditApplied > 0 ? ` · credit ${peso(q.creditApplied)}` : ''}</span><strong>To pay ${peso(q.toPay)}</strong></div>
+      <p class="muted fine">${paypalOn ? 'Paid by PayPal' : 'Paid by GCash/Maya (simulated)'} and held in escrow until you confirm delivery.</p>
+      ${paypalOn && q.toPay > 0 ? `<div class="pay-box"><div class="muted fine">Pay ${peso(q.toPay)} with PayPal ${state.payments.paypal.mode === 'sandbox' ? '<span class="status">sandbox: test money only</span>' : ''}</div><div id="paypal-buttons"></div></div>`
+        : `<button type="button" data-act="place-order">${q.toPay > 0 ? `Place order and prepay ${peso(q.toPay)}` : 'Place order (paid from wallet credit)'}</button>`}
+    </div>` : '';
+
+  const produce = state.crops.map((c) => {
+    const pa = priceOf(c.id, 'A');
+    const st = stock[`${c.id}|A`] || 0;
+    return `<button type="button" class="prod" data-act="pick-crop" data-id="${c.id}" ${st ? '' : 'disabled'} title="Add ${esc(c.name)} grade A to your order">
+      <img src="${cropImg(c.name)}" alt="${esc(c.name)}" loading="lazy">
+      <span class="prod-body"><span class="prod-name">${esc(c.name)} <em>${esc(c.local_name || '')}</em></span>
+        <span class="prod-price">${pa ? peso(pa.buyer) : '—'}<small>/kg</small></span>
+        <span class="prod-stock">${st ? `${kg(st)} grade A` : 'out of stock'}</span></span>
+      <span class="prod-add">${icon('plus', 16)}</span>
+    </button>`;
+  }).join('');
+
   return `
-  <section class="shop-hero">
-    <div><h1>Fresh from the farm, straight to your kitchen</h1>
-      <p>Benguet highland produce, priced daily. Trucks run ${esc(days)}; order by the day before.</p></div>
-    <div class="hero-stats">
-      <div><span>${peso(wallet.balance)}</span>wallet credit</div>
-      <div><span>${orders.length}</span>orders</div>
-      <div class="${lateCount ? 'warn' : ''}"><span>${lateCount}</span>late, need a decision</div>
-    </div>
+  <section class="panel order-panel">
+    <form data-form="order">
+      <div class="frow">
+        <label class="fld w-type"><span>Type</span><div class="ctl">${icon('cart')}<select name="kind"><option value="ondemand">On demand (next trip)</option><option value="preorder">Pre-order for a date</option></select></div></label>
+        <label class="fld w-date"><span>Date (pre-order)</span><div class="ctl"><input type="date" name="needDate" min="${state.today}"></div></label>
+        ${wallet.balance > 0 ? `<div class="wallet-chip">${icon('wallet')}Wallet credit <strong>${peso(wallet.balance)}</strong></div>` : ''}
+      </div>
+      ${state.orderLines.map(lineRow).join('')}
+      <div class="actions">
+        <button type="button" data-act="add-line">${icon('plus')} Add item</button>
+        <button type="submit" class="secondary">${icon('trend')} Get price and match</button>
+      </div>
+    </form>
+    ${quoteBlock}
   </section>
-  <div class="shop">
-    <section class="products">${state.crops.map(product).join('')}</section>
-    <aside class="panel cart">
-      <h2>Your order <small>${state.orderLines.length ? `${state.orderLines.length} item${state.orderLines.length > 1 ? 's' : ''} · ${kg(cartKg)}` : ''}</small></h2>
-      <form data-form="order">
-      ${state.orderLines.length ? `<ul class="cart-lines">${state.orderLines.map((l, i) => {
-        const c = state.crops.find((x) => x.id === Number(l.cropId));
-        const p = priceOf(Number(l.cropId), l.grade);
-        return `<li><img src="${cropImg(c?.name || '')}" alt="" onerror="this.style.visibility='hidden'">
-          <div class="cl-name"><strong>${esc(c?.name)}</strong> <span class="muted">Grade ${esc(l.grade)}${p ? ` · ${peso(p.buyer)}/kg` : ''}</span></div>
-          <label class="qty small"><input type="number" min="1" data-line="${i}" data-field="qtyKg" value="${esc(l.qtyKg)}" aria-label="Quantity in kg"><span>kg</span></label>
-          <button type="button" class="link" data-act="del-line" data-id="${i}" aria-label="Remove ${esc(c?.name)}">✕</button></li>`;
-      }).join('')}</ul>
-        <div class="cart-opts">
-          <label>Delivery<select name="kind"><option value="ondemand">Next truck</option><option value="preorder">Pick a date</option></select></label>
-          <label>Date (if picked)<input type="date" name="needDate" min="${state.today}"></label>
-        </div>
-        ${q ? `<div class="cart-quote">
-          <div class="row"><span>Delivery</span><strong>${esc(q.needDate)}</strong></div>
-          ${q.lines.map((l) => `<div class="row"><span>${esc(state.crops.find((c) => c.id === Number(l.cropId))?.name)} ${esc(l.grade)} · ${kg(l.assigned)}${l.unfilled > 0 ? ` <em class="short">${kg(l.unfilled)} short</em>` : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
-          ${q.creditApplied > 0 ? `<div class="row"><span>Wallet credit</span><span>−${peso(q.creditApplied)}</span></div>` : ''}
-          <div class="row total"><span>To pay</span><strong>${peso(q.toPay)}</strong></div>
-          <details><summary>Price breakdown and farms</summary>
-            ${q.lines.map((l) => `<p><strong>${esc(state.crops.find((c) => c.id === Number(l.cropId))?.name)} ${esc(l.grade)}</strong>: farmer ${peso(l.unit.farmer)} + transport ${peso(l.unit.transport)} + fee ${peso(l.unit.commission)} = ${peso(l.unit.buyer)}/kg<br>
-              ${l.allocations.map((a) => `${esc(a.supplierName)} ${kg(a.qty)} <span class="muted">(${esc(a.tier)}, ${Math.round(a.distanceKm)} km)</span>`).join('<br>') || '<span class="muted">no farm available</span>'}</p>`).join('')}
-          </details>
-          <p class="muted fine">Held in escrow until you confirm delivery.</p>
-        </div>` : ''}
-        <div class="cart-actions">
-          ${q ? '' : '<button type="submit">Check price and availability</button>'}
-          ${q && !(state.payments.paypal.enabled && q.toPay > 0) ? `<button type="button" data-act="place-order">${q.toPay > 0 ? `Pay ${peso(q.toPay)} (simulated)` : 'Place order (paid from credit)'}</button>` : ''}
-          ${q && state.payments.paypal.enabled && q.toPay > 0 ? `<div class="muted fine">Pay with PayPal ${state.payments.paypal.mode === 'sandbox' ? '<span class="status">sandbox: test money only</span>' : ''}</div><div id="paypal-buttons"></div>` : ''}
-        </div>`
-      : '<p class="empty">Nothing yet. Pick a grade, set the kilos and press <strong>Add</strong> on any product.</p>'}
-      </form>
-    </aside>
-  </div>
-  <section class="panel"><h2>My deliveries</h2>
-    <table><thead>${assignmentHead}</thead><tbody>
-    ${orders.flatMap((o) => o.lines.flatMap((l) => l.assignments)).map((a) => {
+  <section class="panel">${panelHead('leaf', 'Fresh today', '<span class="ph-sub">Tap a product to add 100 kg of grade A to your order</span>')}
+    <div class="produce">${produce}</div>
+  </section>
+  <section class="panel">${panelHead('truck', 'My deliveries', `<span class="ph-sub">${deliveries.length || ''}</span>${icon('chevron', 18)}`)}
+    <div class="tbl"><table><thead>${assignmentHead}</thead><tbody>
+    ${deliveries.map((a) => {
     let actions = '';
     if (a.status === 'delivered') actions = `<form class="inline" data-form="confirm" data-id="${a.id}"><input type="number" step="0.01" name="acceptedKg" value="${Math.min(a.delivered_kg, a.qty_kg)}" style="width:80px"><button class="small">Confirm kg accepted</button></form>`;
     else if (a.days_late > 0 && ['assigned', 'picked_up'].includes(a.status) && a.late_decision !== 'wait') {
@@ -406,24 +418,24 @@ async function buyerView() {
     }
     return assignmentRow(a, actions);
   }).join('') || '<tr><td colspan="10" class="muted">No orders yet.</td></tr>'}
-    </tbody></table>
+    </tbody></table></div>
   </section>
   ${state.config.release2 ? `<div class="grid2">
-    <section class="panel"><h2>Haggle with a supplier <small>Release 2</small></h2>
-      <form class="inline" data-form="haggle-start">
-        <label>Listing<select name="listingId">${listings.map((l) => `<option value="${l.id}">#${l.id} ${esc(l.crop)} ${esc(l.grade)} · ${esc(l.supplier)} · ask ${peso(l.ask_price)} · ${kg(l.qty_left)}</option>`).join('')}</select></label>
-        <label>Qty (kg)<input type="number" name="qtyKg" min="1" required></label>
-        <label>Date<input type="date" name="needDate" min="${state.today}"></label>
-        <label>Your offer ₱/kg<input type="number" step="0.01" name="price" required></label>
-        <label>Your highest price (hidden)<input type="number" step="0.01" name="buyerCeiling"></label>
-        <button>Make offer</button>
+    <section class="panel">${panelHead('truck', 'Haggle with a supplier', '<span class="ph-sub">Release 2</span>')}
+      <form class="hgrid" data-form="haggle-start">
+        <label class="fld span2"><span>Listing</span><div class="ctl"><select name="listingId">${listings.map((l) => `<option value="${l.id}">#${l.id} ${esc(l.crop)} ${esc(l.grade)} - ${esc(l.supplier)} , ask ${peso(l.ask_price)} - ${kg(l.qty_left)}</option>`).join('')}</select></div></label>
+        <label class="fld"><span>Qty (kg)</span><div class="ctl"><input type="number" name="qtyKg" min="1" required></div></label>
+        <label class="fld"><span>Date</span><div class="ctl"><input type="date" name="needDate" min="${state.today}"></div></label>
+        <label class="fld"><span>Your offer ₱/kg</span><div class="ctl"><input type="number" step="0.01" name="price" required></div></label>
+        <label class="fld"><span>Your highest price (hidden)</span><div class="ctl">${icon('lock')}<input class="masked" type="text" inputmode="decimal" autocomplete="off" name="buyerCeiling"></div></label>
+        <button class="green">${icon('handshake')} Make offer</button>
       </form>
-      <p class="muted">Offers can't go below ${pct(state.config.haggleFloorPctOfRef)} of the reference price. Transport and the ${pct(state.config.commissionRate)} fee are added to the agreed price.</p>
+      <p class="info">${icon('info')} Offers can't go below ${pct(state.config.haggleFloorPctOfRef)} of the reference price. Transport and the ${pct(state.config.commissionRate)} fee are added to the agreed price.</p>
     </section>
-    <section class="panel"><h2>My haggles</h2>${haggleTable(haggles, 'buyer')}</section>
+    <section class="panel">${panelHead('tag', 'My haggles')}${haggleTable(haggles, 'buyer')}</section>
   </div>` : ''}
   <div class="grid2">
-    <section class="panel"><h2>Today's prices</h2>${priceTable(prices)}</section>
+    <section class="panel">${panelHead('chart', "Today's prices")}<div class="tbl">${priceTable(prices)}</div></section>
     ${notificationsPanel(notes)}
   </div>`;
 }
@@ -591,10 +603,11 @@ document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset.line != null) {
     state.orderLines[Number(el.dataset.line)][el.dataset.field] = el.value;
+    delete state.orderLines[Number(el.dataset.line)].auto;
+    const hadQuote = !!state.quote;
     state.quote = null;
-    if (el.closest('.cart')) render();
+    if (el.dataset.field === 'cropId' || hadQuote) render();
   }
-  if (el.dataset.cardqty != null) state.cardQty[el.dataset.cardqty] = el.value;
 });
 
 document.addEventListener('click', async (e) => {
@@ -605,17 +618,16 @@ document.addEventListener('click', async (e) => {
   switch (b.dataset.act) {
     case 'withdraw': return act(() => api(`/api/listings/${id}`, { method: 'DELETE', body: { supplierId: uid } }), 'Listing withdrawn');
     case 'add-line': state.orderLines.push({ cropId: state.crops[0].id, grade: 'A', qtyKg: 100 }); state.quote = null; return render();
-    case 'card-grade': state.cardGrade[id] = b.dataset.grade; return render();
-    case 'add-cart': {
-      const grade = state.cardGrade[id] || 'A';
-      const qty = Number(b.closest('.product').querySelector('[data-cardqty]').value);
-      if (!(qty > 0)) return toast('Enter how many kg', true);
-      const line = state.orderLines.find((l) => Number(l.cropId) === id && l.grade === grade);
-      if (line) line.qtyKg = Number(line.qtyKg) + qty; else state.orderLines.push({ cropId: id, grade, qtyKg: qty });
-      state.quote = null;
-      toast(`Added ${kg(qty)} ${state.crops.find((c) => c.id === id)?.name} (grade ${grade})`);
-      return render();
+    case 'pick-crop': {
+      const lines = state.orderLines.filter((l) => !l.auto);
+      const line = lines.find((l) => Number(l.cropId) === id && l.grade === 'A');
+      if (line) line.qtyKg = Number(line.qtyKg) + 100; else lines.push({ cropId: id, grade: 'A', qtyKg: 100 });
+      state.orderLines = lines; state.quote = null;
+      toast(`Added 100 kg ${state.crops.find((c) => c.id === id)?.name} (grade A)`);
+      await render();
+      return $('.order-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+    case 'notif-all': state.notifAll = !state.notifAll; return render();
     case 'del-line': state.orderLines.splice(id, 1); state.quote = null; return render();
     case 'place-order': {
       const f = $('form[data-form="order"]');

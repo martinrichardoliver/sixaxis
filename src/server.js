@@ -14,6 +14,8 @@ import { googleConfigFromEnv, createGoogleAuth, AuthError, randomToken, sha256 }
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
+// Changes on every start, so pages ask for fresh app.js / styles.css after a deploy.
+const BUILD = Date.now().toString(36);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
 
@@ -411,7 +413,12 @@ export function createApp({ dbFile = ':memory:', uploadsDir = null, reset = fals
       res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
       return;
     }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    const ext = path.extname(file);
+    // Code and pages must always be revalidated (Cloudflare caches .js/.css for hours otherwise);
+    // images change rarely and may be cached for a day.
+    const cache = ['.html', '.js', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=86400';
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache });
+    if (ext === '.html') return res.end(fs.readFileSync(file, 'utf8').replaceAll('__V__', BUILD));
     fs.createReadStream(file).pipe(res);
   }
 

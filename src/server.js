@@ -493,8 +493,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     dbFile, uploadsDir: path.join(dataDir, 'uploads'), reset: args.includes('--reset'),
     google: g ? createGoogleAuth(g) : false,
   });
-  server.listen(port, () => {
-    console.log(`Farm-to-Market PoC running at http://localhost:${port}`);
+  // HOST=127.0.0.1 keeps the port off the public network (e.g. behind a Cloudflare tunnel).
+  const host = process.env.HOST || undefined;
+  server.listen(port, host, () => {
+    console.log(`Farm-to-Market PoC running at http://${host || 'localhost'}:${port}`);
     console.log(g ? `Sign-in: Google (redirect URI ${g.redirectUri}; admins: ${g.adminEmails.length ? `${g.adminEmails.length} in ADMIN_EMAILS` : 'first Google account to set up'})`
       : 'Sign-in: off (demo mode; set Google_Client_ID and Google_Client_secret to require Google sign-in)');
     console.log(pp ? `Payments: PayPal ${pp.mode} (${pp.currency}); webhooks ${pp.webhookId ? 'on at POST /api/webhooks/paypal' : 'off (no PAYPAL_WEBHOOK_ID)'}` :'Payments: simulated (set Paypal_Client_ID and PaypalSecretKey to enable PayPal sandbox)');

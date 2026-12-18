@@ -1,0 +1,27 @@
+# Render Blueprint: one free web service. Secrets are entered in the Render dashboard
+# (sync: false), never committed. Free instances sleep after ~15 min idle and have no
+# persistent disk, so the SQLite demo data resets on every restart or deploy.
+services:
+  - type: web
+    name: farm-to-market
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: echo "no dependencies to install"
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: Google_Client_ID
+        sync: false
+      - key: Google_Client_secret
+        sync: false
+      - key: Google_Redirect_URL
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: Paypal_Client_ID
+        sync: false
+      - key: PaypalSecretKey
+        sync: false

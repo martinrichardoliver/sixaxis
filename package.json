@@ -1,0 +1,16 @@
+{
+  "name": "farm-to-market",
+  "version": "0.1.0",
+  "description": "Proof of concept of the farm-to-market platform: supplier, buyer, driver and admin apps on one backend",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "reset": "node --disable-warning=ExperimentalWarning src/server.js --reset",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"",
+    "paypal:webhook": "node --disable-warning=ExperimentalWarning scripts/paypal-webhook.js"
+  }
+}

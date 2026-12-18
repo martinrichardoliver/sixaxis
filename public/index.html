@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Farm-to-Market PoC</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Farm-to-Market <span class="tag">PoC</span></div>
+    <nav class="roles" id="roles">
+      <button data-role="supplier">Supplier</button>
+      <button data-role="buyer">Buyer</button>
+      <button data-role="driver">Driver</button>
+      <button data-role="admin">Admin</button>
+    </nav>
+    <div class="who">
+      <select id="userSelect" aria-label="Signed in as"></select>
+    </div>
+    <div class="clock">
+      <span>Platform date <strong id="today">…</strong></span>
+      <button id="advanceDay" class="secondary" title="Runs payouts, pricing, the late check and auto-confirm">Next day ▸</button>
+    </div>
+    <div class="account" id="account" hidden></div>
+  </header>
+  <div id="toast" class="toast" hidden></div>
+  <main id="app"></main>
+  <footer>Demo data. Prices, volumes and parameters are placeholders from the business plan, not researched figures.</footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

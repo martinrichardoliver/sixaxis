@@ -208,6 +208,7 @@ export function createApp({ dbFile = ':memory:', uploadsDir = null, reset = fals
       if (!paypal) throw new AppError('PayPal is not configured', 404);
       if (!paypal.webhookId) throw new AppError('Set PAYPAL_WEBHOOK_ID to accept webhooks', 503);
       const ok = await paypal.verifyWebhookSignature({ headers, rawBody: raw, webhookId: paypal.webhookId });
+      console.log(`PayPal webhook ${body?.event_type ?? '?'} ${body?.id ?? ''}: signature ${ok ? 'valid' : 'INVALID, rejected'}`);
       if (!ok) throw new AppError('Webhook signature not valid', 400);
       return handlePayPalEvent(body, 'webhook');
     }, OPEN], // authenticated by PayPal's signature, not a session
